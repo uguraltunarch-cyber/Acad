@@ -263,6 +263,17 @@ canvas#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .dlg .list button { width: 100%; text-align: left; appearance: none; border: 0; background: none; color: var(--ink); padding: 13px 10px; border-radius: 8px; font: 500 15px var(--f-ui); display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .dlg .list button:hover { background: var(--panel-2); }
 .dlg .list button.danger { color: var(--danger); }
+.h-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; }
+.h-seg button { appearance: none; border: 0; background: none; color: var(--muted); height: 38px; border-radius: 9px; font: 600 14px var(--f-ui); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.h-seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.h-ico { width: 84px; height: 60px; flex: none; display: grid; place-items: center; color: var(--accent); }
+.h-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 14px 0 4px; font-size: 13.5px; }
+.h-crumbs button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 6px; border-radius: 6px; cursor: pointer; font: 500 13.5px var(--f-ui); }
+.h-crumbs button:last-child { color: var(--ink); font-weight: 650; }
+.h-crumbs span { color: var(--muted); }
+.h-foot { color: var(--muted); font-size: 12.5px; padding: 14px 4px; line-height: 1.45; }
+.h-src { display: flex; align-items: center; gap: 5px; }
+.h-src svg { flex: none; }
 
 @media (max-width: 640px) {
   .sheet { top: auto; width: 100%; height: min(72%, 560px); border-left: 0; border-top: 1px solid var(--rule); border-radius: 16px 16px 0 0; }
@@ -393,6 +404,7 @@ canvas#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
       <button class="h-add" id="homeAdd" aria-label="Dosya aç"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 4v14M4 11h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <label class="h-search"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m12.2 12.2 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><input type="search" id="homeQ" placeholder="Dosya ara" autocomplete="off" aria-label="Dosya ara"></label>
+    <div class="h-seg" role="group" aria-label="Görünüm"><button id="vRecent" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Son dosyalar</button><button id="vFolders" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4h4.5l1.5 1.5h7v7.5h-13z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Klasörler</button></div>
   </div>
   <div class="h-list" id="homeList"></div>
 </section>
@@ -21076,7 +21088,8 @@ $('fileIn').addEventListener('change', async () => {
   const f = $('fileIn').files[0]; if (!f) return;
   const buf = new Uint8Array(await f.arrayBuffer());
   $('fileIn').value = '';
-  openBytes(f.name, buf, { remember: true, src: 'Cihazdan seçildi' });
+  const src = pickPath || 'Cihazdan seçildi'; pickPath = null;
+  openBytes(f.name, buf, { remember: true, src });
 });
 function openSample() {
   const txt = $('sample-dxf').textContent.replace(/^\s+/, '');
@@ -21216,7 +21229,9 @@ function showHome(on) {
   homeEl.hidden = !on;
   if (on) { closeDialog(); renderHome(); }
 }
+let homeView = 'recent';
 async function renderHome() {
+  if (homeView === 'folders') return renderFolders();
   const box = $('homeList');
   const q = $('homeQ').value.trim().toLocaleLowerCase('tr');
   const [meta, markRecs] = await Promise.all([allMeta(), allMarks()]);
@@ -21261,7 +21276,9 @@ function homeRow(m, mk) {
   const meta = document.createElement('span'); meta.className = 'm'; meta.textContent = m.sample ? m.src : fmtSize(m.size) + '   ' + relTime(m.date);
   info.append(n, meta);
   if (!m.sample) {
-    const src = document.createElement('span'); src.className = 'm'; src.textContent = m.src || 'Cihazdan'; info.appendChild(src);
+    const src = document.createElement('span'); src.className = 'm h-src';
+    src.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4h4.5l1.5 1.5h7v7.5h-13z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    src.appendChild(document.createTextNode(m.src || 'Cihazdan')); info.appendChild(src);
   }
   const np = mk.filter(x => x.t === 'photo').length, nn = mk.filter(x => x.t === 'text').length, no = mk.length - np - nn;
   if (mk.length) {
@@ -21294,7 +21311,7 @@ function rowMenu(m) {
 async function allMarks() {
   try { const db = await idb(); return (await reqP(db.transaction('marks').objectStore('marks').getAll())) || []; } catch (e) { return []; }
 }
-$('homeQ').addEventListener('input', () => renderHome());
+$('homeQ').addEventListener('input', () => { if (homeView === 'recent') renderHome(); });
 $('homeAdd').addEventListener('click', () => $('fileIn').click());
 $('backBtn').addEventListener('click', () => { saveMarks(); showHome(true); });
 function goBack() {
@@ -21306,12 +21323,114 @@ function goBack() {
     showHome(true); return 'closed';
   }
   if ($('homeQ').value) { $('homeQ').value = ''; renderHome(); return 'closed'; }
+  if (homeView === 'folders' && fnav) { if (fnav.stack.length > 1) fnav.stack.pop(); else fnav = null; renderHome(); return 'closed'; }
+  if (homeView === 'folders') { setHomeView('recent'); return 'closed'; }
   return 'none';
 }
-async function openUrl(url, name) {
-  try { busy(true, 'Açılıyor…', name); const r = await fetch(url); if (!r.ok) throw new Error('Dosya okunamadı (' + r.status + ').'); await openBytes(name, new Uint8Array(await r.arrayBuffer()), { remember: true, src: 'Başka uygulamadan' }); }
+async function openUrl(url, name, src) {
+  try { busy(true, 'Açılıyor…', name); const r = await fetch(url); if (!r.ok) throw new Error('Dosya okunamadı (' + r.status + ').'); await openBytes(name, new Uint8Array(await r.arrayBuffer()), { remember: true, src: src || 'Başka uygulamadan' }); }
   catch (err) { busy(false); toast(err.message || String(err)); }
 }
+
+/* ================= folders (Android: Storage Access Framework) ================= */
+let pickPath = null;          // folder of the file being picked (set by the Android app)
+let fnav = null;              // { tree, label, stack: [{ id, name }] }
+let flist = null, freq = 0;   // current listing
+const native = () => window.AcadNative && window.AcadNative.listChildren ? window.AcadNative : null;
+const FOLDER_SVG = '<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6h7l2 2h10v11.5h-19z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+function setHomeView(v) {
+  homeView = v; fnav = fnav && v === 'folders' ? fnav : null;
+  $('vRecent').setAttribute('aria-pressed', v === 'recent'); $('vFolders').setAttribute('aria-pressed', v === 'folders');
+  $('homeQ').placeholder = v === 'folders' ? 'Bu klasörde ara' : 'Dosya ara';
+  renderHome();
+}
+$('vRecent').addEventListener('click', () => setHomeView('recent'));
+$('vFolders').addEventListener('click', () => setHomeView('folders'));
+function savedFolders() { try { return JSON.parse(native().getFolders() || '[]'); } catch (e) { return []; } }
+function folderRow(icon, title, sub, onOpen, onMore) {
+  const row = document.createElement('div'); row.className = 'h-item'; row.tabIndex = 0; row.setAttribute('role', 'button');
+  const ic = document.createElement('div'); ic.className = 'h-ico'; ic.innerHTML = icon;
+  const info = document.createElement('div'); info.className = 'h-info';
+  const n = document.createElement('span'); n.className = 'n'; n.textContent = title;
+  const m = document.createElement('span'); m.className = 'm'; m.textContent = sub;
+  info.append(n, m); row.append(ic, info);
+  row.addEventListener('click', onOpen); row.addEventListener('keydown', (e) => { if (e.key === 'Enter') onOpen(); });
+  if (onMore) {
+    const more = document.createElement('button'); more.className = 'h-more'; more.setAttribute('aria-label', 'Seçenekler: ' + title);
+    more.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4.5" r="1.7" fill="currentColor"/><circle cx="10" cy="10" r="1.7" fill="currentColor"/><circle cx="10" cy="15.5" r="1.7" fill="currentColor"/></svg>';
+    more.addEventListener('click', (e) => { e.stopPropagation(); onMore(); }); row.appendChild(more);
+  }
+  return row;
+}
+function renderFolders() {
+  const box = $('homeList'); box.innerHTML = '';
+  const N = native();
+  if (!N) {
+    const e = document.createElement('div'); e.className = 'h-empty';
+    e.innerHTML = FOLDER_SVG.replace('34', '56').replace('34', '56') + '<b>Klasörler telefondaki uygulamada</b><p>Klasörlerini gezmek için Kroki\'yi Android telefonunda kullan. Burada Son dosyalar görünümü çalışır.</p>';
+    box.appendChild(e); return;
+  }
+  if (!fnav) {
+    const list = savedFolders();
+    if (!list.length) {
+      const e = document.createElement('div'); e.className = 'h-empty';
+      e.innerHTML = FOLDER_SVG.replace('34', '56').replace('34', '56') + '<b>Henüz klasör eklemedin</b><p>Projelerinin durduğu klasörü (örneğin Download ya da Projeler) bir kez seç. Kroki o klasörü alt klasörleriyle birlikte burada gösterir.</p>';
+      const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'Klasör ekle'; b.addEventListener('click', () => N.pickFolder());
+      e.appendChild(b); box.appendChild(e); return;
+    }
+    const h = document.createElement('div'); h.className = 'h-group'; h.textContent = 'Eklediğin klasörler'; box.appendChild(h);
+    for (const f of list) {
+      box.appendChild(folderRow(FOLDER_SVG, f.name, f.path, () => { fnav = { tree: f.uri, label: f.name, stack: [{ id: '', name: f.name }] }; renderFolders(); },
+        () => confirmDialog('"' + f.name + '" klasörü listeden kaldırılsın mı? Dosyaların silinmez.', () => { N.removeFolder(f.uri); renderFolders(); })));
+    }
+    const add = document.createElement('button'); add.className = 'btn'; add.style.marginTop = '14px'; add.textContent = '+ Klasör ekle'; add.addEventListener('click', () => N.pickFolder());
+    box.appendChild(add);
+    const ft = document.createElement('div'); ft.className = 'h-foot'; ft.textContent = 'Kroki sadece eklediğin klasörleri okur. Dosyaların yerinde kalır, taşınmaz ya da değiştirilmez.';
+    box.appendChild(ft);
+    return;
+  }
+  // inside a folder: breadcrumb + listing
+  const cr = document.createElement('div'); cr.className = 'h-crumbs';
+  const root = document.createElement('button'); root.textContent = 'Klasörler'; root.addEventListener('click', () => { fnav = null; renderFolders(); }); cr.appendChild(root);
+  fnav.stack.forEach((st, i) => {
+    const sep = document.createElement('span'); sep.textContent = '›'; cr.appendChild(sep);
+    const b = document.createElement('button'); b.textContent = st.name; b.addEventListener('click', () => { fnav.stack = fnav.stack.slice(0, i + 1); renderFolders(); }); cr.appendChild(b);
+  });
+  box.appendChild(cr);
+  const cur = fnav.stack[fnav.stack.length - 1];
+  const wait = document.createElement('div'); wait.className = 'h-foot'; wait.textContent = 'Klasör okunuyor…'; box.appendChild(wait);
+  const id = ++freq; flist = null;
+  N.listChildren(fnav.tree, cur.id || '', id);
+}
+window.__krokiList = (id, json) => {
+  if (id !== freq || homeView !== 'folders' || !fnav) return;
+  let items = []; try { items = JSON.parse(json); } catch (e) { items = []; }
+  flist = items; drawListing();
+};
+function drawListing() {
+  const box = $('homeList');
+  [...box.querySelectorAll('.h-item, .h-foot, .h-group, .h-empty')].forEach(e => e.remove());
+  if (!flist) return;
+  if (flist.error) { const e = document.createElement('div'); e.className = 'h-foot'; e.textContent = 'Bu klasör okunamadı. Klasörü listeden kaldırıp yeniden eklemeyi dene.'; box.appendChild(e); return; }
+  const q = $('homeQ').value.trim().toLocaleLowerCase('tr');
+  const match = (x) => !q || x.name.toLocaleLowerCase('tr').includes(q);
+  const dirs = flist.filter(x => x.dir && match(x)).sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
+  const draw = flist.filter(x => !x.dir && /\.(dwg|dxf)$/i.test(x.name) && match(x)).sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
+  const other = flist.filter(x => !x.dir && !/\.(dwg|dxf)$/i.test(x.name)).length;
+  const path = fnav.stack.map(s => s.name).join(' › ');
+  for (const d of dirs) box.appendChild(folderRow(FOLDER_SVG, d.name, 'Klasör', () => { fnav.stack.push({ id: d.id, name: d.name }); renderFolders(); }));
+  for (const f of draw) {
+    const kind = /\.dxf$/i.test(f.name) ? 'DXF' : 'DWG';
+    const ic = `<div class="h-thumb" style="width:60px;height:60px"><svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><rect x="5" y="5" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".45"/><path d="M5 17h13v12" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".45"/></svg><span class="badge${kind === 'DXF' ? ' dxf' : ''}">${kind}</span></div>`;
+    box.appendChild(folderRow(ic, f.name, fmtSize(f.size || 0) + (f.mtime ? '   ' + relTime(f.mtime) : ''), () => openUrl('/doc/' + f.key, f.name, path)));
+  }
+  const ft = document.createElement('div'); ft.className = 'h-foot';
+  ft.textContent = !dirs.length && !draw.length ? (q ? 'Bu klasörde aramana uyan bir şey yok.' : 'Bu klasörde DWG ya da DXF dosyası yok.') : `${dirs.length} klasör · ${draw.length} çizim` + (other ? ` · ${other} başka dosya gizlendi` : '');
+  box.appendChild(ft);
+}
+window.__krokiFolders = () => { if (homeView === 'folders') { fnav = null; renderFolders(); } };
+window.__krokiPickPath = (p) => { pickPath = p || null; };
+$('homeQ').addEventListener('input', () => { if (homeView === 'folders' && fnav && flist) drawListing(); });
 
 /* ================= boot ================= */
 readTheme();
