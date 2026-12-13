@@ -30,17 +30,17 @@ jobs:
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Dosyayı adlandır
-        run: cp app/build/outputs/apk/release/app-release.apk "Acad-1.0.${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "Kroki-1.0.${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Acad-apk
-          path: Acad-*.apk
+          name: Kroki-apk
+          path: Kroki-*.apk
 
       - name: Sürüm yayınla
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Acad 1.0.${{ github.run_number }}
+          name: Kroki 1.0.${{ github.run_number }}
           body: Telefona indirip açın. İlk kurulumda "bilinmeyen kaynaklardan yükleme" izni istenir.
-          files: Acad-*.apk
+          files: Kroki-*.apk

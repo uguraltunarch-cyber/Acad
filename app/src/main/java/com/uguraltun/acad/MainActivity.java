@@ -257,7 +257,7 @@ public class MainActivity extends Activity {
                 ContentValues cv = new ContentValues();
                 cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                 cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Acad");
+                cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Kroki");
                 Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
                 if (u != null) {
                     try (OutputStream os = getContentResolver().openOutputStream(u)) {
@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             // sharing not available
         }
-        if (toDownloads) Toast.makeText(this, saved ? "İndirilenler › Acad klasörüne kaydedildi" : "PDF hazır", Toast.LENGTH_LONG).show();
+        if (toDownloads) Toast.makeText(this, saved ? "İndirilenler › Kroki klasörüne kaydedildi" : "PDF hazır", Toast.LENGTH_LONG).show();
     }
 
     @Override
